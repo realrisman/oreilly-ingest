@@ -73,7 +73,7 @@ class HtmlProcessorPlugin(Plugin):
                 else:
                     continue
 
-            if href.endswith(".html"):
+            if ".html" in href:
                 href = href.replace(".html", ".xhtml")
 
             a["href"] = href

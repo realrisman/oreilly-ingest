@@ -78,7 +78,10 @@ class ChaptersPlugin(Plugin):
 
     def _extract_filename(self, reference_id: str) -> str:
         if "-/" in reference_id:
-            return reference_id.split("-/")[1]
+            filename = reference_id.split("-/")[1]
+            if filename.startswith("OEBPS/"):
+                filename = filename[len("OEBPS/"):]
+            return filename
         return reference_id
 
     def _flatten_toc_filenames(self, toc_items: list[dict]) -> list[str]:

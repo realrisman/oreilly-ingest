@@ -1,12 +1,11 @@
 import html
-import re
 import shutil
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
 from .base import Plugin
-from utils import sanitize_filename, slugify
+from utils import sanitize_filename
 
 
 class EpubPlugin(Plugin):
@@ -75,7 +74,10 @@ class EpubPlugin(Plugin):
         title = html.escape(book_info.get("title", "Unknown"))
         authors = book_info.get("authors", [])
         isbn = book_info.get("isbn", book_info.get("id", "unknown"))
-        description = html.escape(book_info.get("description", "")[:500])
+        raw_desc = book_info.get("description", "")
+        if len(raw_desc) > 1000:
+            raw_desc = raw_desc[:1000].rsplit(" ", 1)[0] + "..."
+        description = html.escape(raw_desc)
         publishers = book_info.get("publishers", [])
         language = book_info.get("language", "en")
         pub_date = book_info.get("publication_date", "")
@@ -107,12 +109,12 @@ class EpubPlugin(Plugin):
 
         cover_image_id = None
         if cover_image:
-            cover_image_id = f"img_{Path(cover_image).stem}"
+            cover_image_id = f"img_{Path(cover_image).name.replace('.', '_')}"
 
         images_dir = oebps / "Images"
         if images_dir.exists():
             for img_file in images_dir.iterdir():
-                img_id = f"img_{img_file.stem}"
+                img_id = f"img_{img_file.name.replace('.', '_')}"
                 media_type = self._get_image_media_type(img_file.suffix)
                 properties = ""
                 if cover_image_id and img_id == cover_image_id:
@@ -205,9 +207,11 @@ class EpubPlugin(Plugin):
         spaces = " " * indent
 
         for item in toc_items:
-            nav_id = item.get("fragment") or item.get("ourn", "").split(":")[-1].replace(".html", "")
+            nav_id = f"navpoint-{play_order}"
             label = html.escape(item.get("title", ""))
             href = item.get("reference_id", "").split("-/")[-1] if item.get("reference_id") else ""
+            if href.startswith("OEBPS/"):
+                href = href[len("OEBPS/"):]
             href = href.replace(".html", ".xhtml")
 
             if item.get("fragment"):
@@ -236,6 +240,8 @@ class EpubPlugin(Plugin):
         for item in toc_items:
             label = html.escape(item.get("title", ""))
             href = item.get("reference_id", "").split("-/")[-1] if item.get("reference_id") else ""
+            if href.startswith("OEBPS/"):
+                href = href[len("OEBPS/"):]
             href = href.replace(".html", ".xhtml")
 
             if item.get("fragment"):
@@ -278,8 +284,9 @@ class EpubPlugin(Plugin):
             mimetype_path = output_dir / "mimetype"
             zf.write(mimetype_path, "mimetype", compress_type=zipfile.ZIP_STORED)
 
+            skip_names = {"mimetype", ".book_id", ".DS_Store"}
             for file_path in output_dir.rglob("*"):
-                if file_path.is_file() and file_path.name != "mimetype":
+                if file_path.is_file() and file_path.name not in skip_names:
                     arcname = file_path.relative_to(output_dir)
                     if not str(arcname).endswith(".epub"):
                         zf.write(file_path, arcname)
