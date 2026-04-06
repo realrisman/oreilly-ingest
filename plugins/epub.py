@@ -123,6 +123,22 @@ class EpubPlugin(Plugin):
                     f'    <item id="{img_id}" href="Images/{img_file.name}" media-type="{media_type}"{properties}/>'
                 )
 
+        fonts_dir = oebps / "fonts"
+        if fonts_dir.exists():
+            font_types = {
+                ".otf": "application/font-sfnt",
+                ".ttf": "application/font-sfnt",
+                ".woff": "application/font-woff",
+                ".woff2": "font/woff2",
+            }
+            for font_file in fonts_dir.iterdir():
+                if font_file.is_file():
+                    font_id = f"font_{font_file.name.replace('.', '_')}"
+                    media_type = font_types.get(font_file.suffix.lower(), "application/octet-stream")
+                    manifest_items.append(
+                        f'    <item id="{font_id}" href="fonts/{font_file.name}" media-type="{media_type}"/>'
+                    )
+
         spine_items = []
         for i, ch in enumerate(chapters):
             spine_items.append(f'    <itemref idref="ch{i:03d}"/>')
