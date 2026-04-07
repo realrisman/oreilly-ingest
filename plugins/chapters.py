@@ -39,6 +39,21 @@ class ChaptersPlugin(Plugin):
 
     _FRONT_MATTER_KEYWORDS = ("cover", "halftitle", "titlepage", "title-page", "contents", "toc")
 
+    def filter_toc_chapters(self, chapters: list[ChapterInfo]) -> list[ChapterInfo]:
+        """Remove publisher-provided TOC/navigation chapters.
+
+        These are redundant with the generated nav.xhtml and toc.ncx.
+        """
+        return [ch for ch in chapters if not self._is_toc_chapter(ch)]
+
+    def _is_toc_chapter(self, ch: ChapterInfo) -> bool:
+        fn_base = ch["filename"].rsplit(".", 1)[0].lower()
+        if fn_base == "toc":
+            return True
+        if "_toc_" in fn_base or fn_base.endswith("_toc"):
+            return True
+        return False
+
     def reorder_by_toc(self, chapters: list[ChapterInfo], toc: list[dict]) -> list[ChapterInfo]:
         """Reorder chapters to match the TOC reading order."""
         ordered_filenames = self._flatten_toc_filenames(toc)
