@@ -327,6 +327,9 @@ class DownloaderPlugin(Plugin):
             # Inline CSS content:url() images as <img> tags (Apple Books compat)
             html_processor.inline_css_content_images(oebps)
 
+        # Sanitize CSS for EPUB validation (remove proprietary props, fix fonts, etc.)
+        html_processor.sanitize_css(oebps)
+
         # Download images
         if not skip_images:
             img_width = len(str(len(image_list)))
