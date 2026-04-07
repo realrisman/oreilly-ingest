@@ -194,6 +194,7 @@ class DownloaderPlugin(Plugin):
         all_chapters = chapters_plugin.fetch_list(book_id)
         toc = chapters_plugin.fetch_toc(book_id)
         all_chapters = chapters_plugin.reorder_by_toc(all_chapters, toc)
+        all_chapters = chapters_plugin.filter_toc_chapters(all_chapters)
 
         # Filter chapters if selection provided
         if selected_chapters is not None:
@@ -211,14 +212,9 @@ class DownloaderPlugin(Plugin):
         )
         oebps = output_plugin.get_oebps_dir(book_dir)
 
-        # Phase 3: Download cover
-        if not skip_images:
-            report("downloading_cover", 12)
-            cover_url = book_info.get("cover_url")
-            if cover_url:
-                images_dir = output_plugin.get_images_dir(book_dir)
-                images_dir.mkdir(parents=True, exist_ok=True)
-                assets_plugin.download_image(cover_url, images_dir / "cover.jpg")
+        # Phase 3: Cover will be downloaded from chapter assets in Phase 5
+        # (metadata cover download deferred to fallback after Phase 5)
+        cover_url = book_info.get("cover_url")
 
         # Phase 4: Process chapters
         all_css_urls = set()
@@ -347,6 +343,21 @@ class DownloaderPlugin(Plugin):
                 image_list, oebps, progress_callback=image_progress
             )
 
+        # Detect cover image from downloaded assets (case-sensitive)
+        cover_image_name = None
+        images_dir = oebps / "Images"
+        if images_dir.exists():
+            for img_file in images_dir.iterdir():
+                if "cover" in img_file.name.lower() and img_file.suffix.lower() in (".jpg", ".jpeg", ".png"):
+                    cover_image_name = img_file.name
+                    break
+
+        # Fallback: download metadata cover if none found from chapter assets
+        if not cover_image_name and cover_url and not skip_images:
+            cover_image_name = "cover.jpg"
+            images_dir.mkdir(parents=True, exist_ok=True)
+            assets_plugin.download_image(cover_url, images_dir / cover_image_name)
+
         # Phase 6: Generate output formats
         result = DownloadResult(
             book_id=book_id,
@@ -365,7 +376,7 @@ class DownloaderPlugin(Plugin):
                 toc=toc,
                 output_dir=book_dir,
                 css_files=css_list,
-                cover_image="cover.jpg",
+                cover_image=cover_image_name,
             )
             result.files["epub"] = str(epub_path)
 
@@ -397,7 +408,7 @@ class DownloaderPlugin(Plugin):
                     toc=toc,
                     output_dir=book_dir,
                     css_files=css_list,
-                    cover_image="cover.jpg",
+                    cover_image=cover_image_name,
                 )
                 result.files["pdf"] = str(pdf_path)
 
