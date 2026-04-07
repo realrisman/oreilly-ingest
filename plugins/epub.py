@@ -126,8 +126,8 @@ class EpubPlugin(Plugin):
         fonts_dir = oebps / "fonts"
         if fonts_dir.exists():
             font_types = {
-                ".otf": "application/font-sfnt",
-                ".ttf": "application/font-sfnt",
+                ".otf": "application/vnd.ms-opentype",
+                ".ttf": "application/vnd.ms-opentype",
                 ".woff": "application/font-woff",
                 ".woff2": "font/woff2",
             }
@@ -145,6 +145,18 @@ class EpubPlugin(Plugin):
 
         modified_timestamp = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
+        cover_meta = ""
+        if cover_image_id:
+            cover_meta = f'\n    <meta name="cover" content="{cover_image_id}"/>'
+
+        # Build <guide> for Kindle compatibility
+        guide_refs = []
+        if chapters:
+            cover_href = chapters[0]["filename"].replace(".html", ".xhtml")
+            guide_refs.append(f'    <reference type="cover" title="Cover" href="{cover_href}"/>')
+        guide_refs.append('    <reference type="toc" title="Table of Contents" href="nav.xhtml"/>')
+        guide_xml = "\n  <guide>\n" + "\n".join(guide_refs) + "\n  </guide>"
+
         content = f'''<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" unique-identifier="bookid" version="3.0">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">
@@ -153,14 +165,14 @@ class EpubPlugin(Plugin):
     <dc:language>{language}</dc:language>
     <dc:identifier id="bookid">{isbn}</dc:identifier>
     <dc:date>{pub_date}</dc:date>
-    <meta property="dcterms:modified">{modified_timestamp}</meta>
+    <meta property="dcterms:modified">{modified_timestamp}</meta>{cover_meta}
   </metadata>
   <manifest>
 {chr(10).join(manifest_items)}
   </manifest>
   <spine toc="ncx">
 {chr(10).join(spine_items)}
-  </spine>
+  </spine>{guide_xml}
 </package>'''
 
         (oebps / "content.opf").write_text(content)
